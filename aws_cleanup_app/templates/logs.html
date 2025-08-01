@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+
+{% block title %}Task Logs - {{ task_id }}{% endblock %}
+
+{% block content %}
+<h1>Task Logs</h1>
+<div class="container">
+    <div class="logs-header">
+        <h2>Logs for Task ID: {{ task_id }}</h2>
+        <div class="logs-actions">
+            <button id="refresh-logs" class="button refresh-button">
+                <span id="refresh-icon">↻</span> Refresh Logs
+            </button>
+            <div class="auto-refresh">
+                <input type="checkbox" id="auto-refresh" name="auto-refresh">
+                <label for="auto-refresh">Auto-refresh (5s)</label>
+            </div>
+            <a href="{{ url_for('logs.export_logs', task_id=task_id) }}" class="button export-button">Export to CSV</a>
+        </div>
+    </div>
+    
+    <div id="logs-status"></div>
+    
+    <div class="logs-container">
+        <p><strong>Total log entries:</strong> <span id="log-count">{{ logs|length }}</span></p>
+        <div class="logs-note">(Displaying newest logs first)</div>
+        <table class="logs-table">
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Log Message</th>
+                </tr>
+            </thead>
+            <tbody id="logs-tbody">
+                {% if logs %}
+                    {% for log in logs %}
+                    <tr class="{{ get_log_class(log.log) }}">
+                        <td>{{ log.logtime }}</td>
+                        <td>{{ log.log }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="2">No logs found for this task ID.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+    
+    <div class="button-container">
+        <a href="{{ url_for('main.index') }}" class="button back-button">Back to Main Page</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let autoRefreshInterval = null;
+    const taskId = "{{ task_id }}";
+    
+    // Helper function to determine log entry type based on content
+    function getLogClass(message) {
+        const lowerMsg = message.toLowerCase();
+        
+        // Error patterns
+        if (lowerMsg.includes('error') || 
+            lowerMsg.includes('exception') || 
+            lowerMsg.includes('fail') ||
+            lowerMsg.includes('fatal') ||
+            lowerMsg.includes('crashed')) {
+            return 'log-error';
+        }
+        
+        // Warning patterns
+        if (lowerMsg.includes('warn') ||
+            lowerMsg.includes('caution') ||
+            lowerMsg.includes('attention')) {
+            return 'log-warning';
+        }
+        
+        // Success patterns
+        if (lowerMsg.includes('success') ||
+            lowerMsg.includes('completed') ||
+            lowerMsg.includes('finished successfully') ||
+            lowerMsg.includes('done')) {
+            return 'log-success';
+        }
+        
+        // Default to info
+        return 'log-info';
+    }
+    
+    function refreshLogs() {
+        const refreshIcon = document.getElementById('refresh-icon');
+        const logsStatus = document.getElementById('logs-status');
+        
+        // Show loading indicator
+        refreshIcon.classList.add('spinning');
+        logsStatus.innerHTML = '<div class="info-message">Fetching latest logs...</div>';
+        
+        // Fetch new logs
+        fetch(`/logs/api/logs/${taskId}`)
+            .then(response => response.json())
+            .then(data => {
+                // Stop spinner
+                refreshIcon.classList.remove('spinning');
+                
+                if (!data.success) {
+                    logsStatus.innerHTML = `<div class="error-message">Error: ${data.error}</div>`;
+                    return;
+                }
+                
+                // Update log count
+                document.getElementById('log-count').textContent = data.count;
+                
+                // Show status message
+                const now = new Date().toLocaleTimeString();
+                logsStatus.innerHTML = `<div class="success-message">Logs refreshed at ${now} - ${data.count} entries found</div>`;
+                
+                // Clear existing logs
+                const tbody = document.getElementById('logs-tbody');
+                tbody.innerHTML = '';
+                
+                // Add new logs - they're already in newest-first order from the database
+                if (data.logs.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="2">No logs found for this task ID.</td></tr>';
+                } else {
+                    // Add each log row - no need to reverse as they come sorted from the server
+                    data.logs.forEach(log => {
+                        const row = document.createElement('tr');
+                        
+                        // Apply styling based on log content
+                        const logClass = getLogClass(log.log);
+                        row.className = logClass;
+                        
+                        const timeCell = document.createElement('td');
+                        timeCell.textContent = log.logtime;
+                        row.appendChild(timeCell);
+                        
+                        const messageCell = document.createElement('td');
+                        messageCell.textContent = log.log;
+                        row.appendChild(messageCell);
+                        
+                        tbody.appendChild(row);
+                    });
+                }
+            })
+            .catch(error => {
+                refreshIcon.classList.remove('spinning');
+                logsStatus.innerHTML = `<div class="error-message">Network error: ${error.message}</div>`;
+                console.error('Error fetching logs:', error);
+            });
+    }
+    
+    // Set up event listeners when DOM is loaded
+    document.addEventListener('DOMContentLoaded', function() {
+        // Apply color styling to initial logs
+        document.querySelectorAll('#logs-tbody tr').forEach(row => {
+            if (row.cells && row.cells.length > 1) {
+                const logMessage = row.cells[1].textContent;
+                const logClass = getLogClass(logMessage);
+                row.className = logClass;
+            }
+        });
+        
+        // Manual refresh button
+        document.getElementById('refresh-logs').addEventListener('click', refreshLogs);
+        
+        // Auto-refresh toggle
+        document.getElementById('auto-refresh').addEventListener('change', function(e) {
+            if (e.target.checked) {
+                // Start auto-refresh
+                autoRefreshInterval = setInterval(refreshLogs, 5000);
+                document.getElementById('logs-status').innerHTML = 
+                    '<div class="info-message">Auto-refresh enabled - checking for new logs every 5 seconds</div>';
+            } else {
+                // Stop auto-refresh
+                if (autoRefreshInterval) {
+                    clearInterval(autoRefreshInterval);
+                    autoRefreshInterval = null;
+                    document.getElementById('logs-status').innerHTML = 
+                        '<div class="info-message">Auto-refresh disabled</div>';
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}

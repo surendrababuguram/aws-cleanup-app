@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AWS Account Cleanup Utility</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .user-nav {
+            background: #2c3e50;
+            color: white;
+            padding: 0.75rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        .user-name {
+            font-weight: 600;
+        }
+        .user-role {
+            padding: 0.25rem 0.5rem;
+            background: #34495e;
+            border-radius: 15px;
+            font-size: 0.8rem;
+        }
+        .user-role.admin {
+            background: #27ae60;
+        }
+        .user-links {
+            display: flex;
+            gap: 1rem;
+        }
+        .user-links a {
+            color: #ecf0f1;
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 5px;
+            transition: background-color 0.3s;
+        }
+        .user-links a:hover {
+            background: #34495e;
+        }
+        .logout-link {
+            color: #e74c3c !important;
+        }
+        .logout-link:hover {
+            background: #c0392b !important;
+        }
+    </style>
+</head>
+<body>
+    <!-- User Navigation Bar -->
+    <div class="user-nav">
+        <div class="user-info">
+            <span class="user-name">{{ current_user.username }}</span>
+            <span class="user-role {{ 'admin' if current_user.is_admin else 'user' }}">
+                {{ 'Admin' if current_user.is_admin else 'User' }}
+            </span>
+        </div>
+        <div class="user-links">
+            <a href="{{ url_for('auth.profile') }}">Profile</a>
+            {% if current_user.is_admin %}
+            <a href="{{ url_for('auth.list_users') }}">Manage Users</a>
+            {% endif %}
+            <a href="{{ url_for('auth.logout') }}" class="logout-link">Logout</a>
+        </div>
+    </div>
+    
+    <h1>AWS Account Cleanup Utility</h1>
+    
+    <div class="container">
+        <p>This utility helps you clean up resources in your AWS account.</p>
+        
+        <div class="tab">
+            <button class="tablinks active" onclick="openTab(event, 'simpleTab')">Simple Mode</button>
+            <button class="tablinks" onclick="openTab(event, 'apiTab')">API Mode</button>
+            <button class="tablinks" onclick="openTab(event, 'arnTab')">Manage ARNs</button>
+            <button class="tablinks" onclick="openTab(event, 'credTab')">AWS Credentials</button>
+            <button class="tablinks" onclick="openTab(event, 'logsTab')">View Logs</button>
+        </div>
+        
+        <!-- Simple Mode Tab -->
+        <div id="simpleTab" class="tabcontent show">
+            <h3>Select AWS Catalog:</h3>
+            <select id="catalog-select" onchange="updateCatalog()">
+                {% for catalog in catalogs %}
+                <option value="{{ catalog }}" {% if catalog == 'aws.Account' %}selected{% endif %}>{{ catalog }}</option>
+                {% endfor %}
+            </select>
+            
+            <h3>Select AWS Credentials:</h3>
+            <select id="cred-select" onchange="updateSelectedCred('simple')">
+                {% for cred in credentials %}
+                <option value="{{ cred.name }}" {% if cred.default %}selected{% endif %}>{{ cred.name }}</option>
+                {% endfor %}
+            </select>
+            
+            <h3>Command to execute:</h3>
+            <div class="command">
+                python {{ wcliaccount_path }} -c <span id="selected-catalog">aws.Account</span> -a Cleanup -v 3
+            </div>
+            
+            <h3>Explanation of parameters:</h3>
+            <div class="params">
+                <p><strong>-c <span id="catalog-param">aws.Account</span></strong>: Target AWS catalog</p>
+                <p><strong>-a Cleanup</strong>: Cleanup action</p>
+                <p><strong>-v 3</strong>: Verbosity level 3</p>
+                <p><strong>Credentials</strong>: <span id="selected-cred-display">{{ default_credential.name if default_credential else "Default" }}</span></p>
+            </div>
+            
+            <form action="{{ url_for('cleanup.run_cleanup') }}" method="post">
+                <input type="hidden" id="catalog-input" name="catalog" value="aws.Account">
+                <input type="hidden" id="cred-input" name="credential" value="{{ default_credential.name if default_credential else '' }}">
+                <input type="submit" class="button" value="Run AWS Cleanup" onclick="return confirm('Are you sure you want to run the AWS cleanup process?');">
+            </form>
+        </div>
+        
+        <!-- API Mode Tab -->
+        <div id="apiTab" class="tabcontent">
+            <h3>API-based Cleanup</h3>
+            <p>This mode sends a JSON payload to the AWS cleanup API endpoint.</p>
+            
+            <label for="api-catalog-select">Select AWS Catalog:</label>
+            <div>
+                <select id="api-catalog-select" class="inline" onchange="updateApiCatalog()">
+                    {% for catalog in catalogs %}
+                    <option value="{{ catalog }}" {% if catalog == 'aws.Account' %}selected{% endif %}>{{ catalog }}</option>
+                    {% endfor %}
+                </select>
+                <div class="loader inline" id="loader"></div>
+            </div>
+            
+            <div class="subsection">
+                <label for="api-cred-select">Select AWS Credentials:</label>
+                <select id="api-cred-select" onchange="updateSelectedCred('api')">
+                    {% for cred in credentials %}
+                    <option value="{{ cred.name }}" {% if cred.default %}selected{% endif %}>{{ cred.name }}</option>
+                    {% endfor %}
+                </select>
+                
+                <div style="margin-top: 15px;">
+                    <label for="bulk-arns">Run Cleanup for Multiple ARNs (comma-separated):</label>
+                    <input type="text" id="bulk-arns" class="arn-textbox" 
+                           placeholder="Enter AWS Account ARNs separated by commas (e.g., 123456789012,098765432109)" 
+                           value="{{ ','.join(arns) }}">
+                    <button type="button" onclick="runMultipleArnCleanup()" class="arn-save-btn">Run for Multiple ARNs</button>
+                </div>
+            </div>
+            
+            <form action="{{ url_for('api.run_api_cleanup_route') }}" method="post">
+                <label for="api_endpoint">API Endpoint:</label><br>
+                <input type="text" id="api_endpoint" name="api_endpoint" value="{{ api_endpoint }}" style="width: 100%; padding: 8px; margin-bottom: 10px;"><br>
+                
+                <input type="hidden" id="api-cred-input" name="credential" value="{{ default_credential.name if default_credential else '' }}">
+                
+                <label for="json_payload">JSON Payload:</label><br>
+                <textarea id="json_payload" name="json_payload">{{ default_payload }}</textarea><br>
+                
+                <input type="submit" class="button" value="Run API Cleanup" onclick="return confirmApiCleanup()">
+            </form>
+
+            <div id="multi-results-container" style="display: none;">
+                <h3>Multiple ARN Cleanup Results</h3>
+                <div id="multi-results"></div>
+            </div>
+        </div>
+        
+        <!-- Manage ARNs Tab -->
+        <div id="arnTab" class="tabcontent">
+            <h3>Manage AWS Account ARNs</h3>
+            <p>Add, remove, or modify the list of AWS account ARNs available for cleanup operations.</p>
+            
+            <div class="arn-container">
+                <h4>Current ARNs:</h4>
+                <ul class="arn-list" id="arn-list">
+                    {% for arn in arns %}
+                    <li class="arn-item">
+                        <span>{{ arn }}</span>
+                        <button onclick="removeArn('{{ arn }}')">Remove</button>
+                    </li>
+                    {% endfor %}
+                    {% if not arns %}
+                    <li>No ARNs configured</li>
+                    {% endif %}
+                </ul>
+                
+                <form action="{{ url_for('arn.add_arn_route') }}" method="post" class="arn-input-group">
+                    <input type="text" id="new-arn" name="arn" placeholder="Enter AWS Account ARN (12-digit number)" pattern="[0-9]{12}" required>
+                    <button type="submit">Add ARN</button>
+                </form>
+            </div>
+        </div>
+        
+        <!-- AWS Credentials Tab -->
+        <div id="credTab" class="tabcontent">
+            <h3>Manage AWS Credentials</h3>
+            <p>Add, remove, or modify AWS credentials for cleanup operations.</p>
+            
+            <div class="credential-container">
+                <h4>Available Credentials:</h4>
+                <div id="credentials-list">
+                    {% for cred in credentials %}
+                    <div class="credential-item">
+                        <div class="credential-name">{{ cred.name }}</div>
+                        <div class="credential-detail">Access Key ID: <span class="secret">{{ cred.access_key }}</span></div>
+                        <div class="credential-detail">Secret Access Key: <span class="secret">{{ cred.secret_key }}</span></div>
+                        {% if cred.default %}
+                        <div class="credential-detail"><strong>(Default)</strong></div>
+                        {% else %}
+                        <button onclick="setDefaultCredential('{{ cred.name }}')" class="arn-save-btn" style="margin-top: 5px;">Set as Default</button>
+                        {% endif %}
+                        <button onclick="removeCredential('{{ cred.name }}')" class="delete-cred">Delete</button>
+                    </div>
+                    {% endfor %}
+                    {% if not credentials %}
+                    <p>No credentials configured.</p>
+                    {% endif %}
+                </div>
+                
+                <div class="cred-form">
+                    <h4>Add New Credentials:</h4>
+                    <form action="{{ url_for('credentials.add_credential_route') }}" method="post">
+                        <div class="form-group">
+                            <label for="name">Credential Name:</label>
+                            <input type="text" id="name" name="name" placeholder="Enter a name for these credentials" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="access_key">Access Key ID:</label>
+                            <input type="text" id="access_key" name="access_key" placeholder="AKIAXXXXXXXXXXXXXXXXXXXX" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="secret_key">Secret Access Key:</label>
+                            <input type="text" id="secret_key" name="secret_key" placeholder="XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX" required>
+                        </div>
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" name="default" value="true"> Set as default credentials
+                            </label>
+                        </div>
+                        <button type="submit" class="button">Add Credentials</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Logs Tab -->
+        <div id="logsTab" class="tabcontent">
+            <h3>View Task Logs</h3>
+            <p>Enter a Task ID to view its logs from the database.</p>
+            
+            <form action="{{ url_for('logs.view_logs') }}" method="get">
+                <div class="form-group">
+                    <label for="task_id">Task ID:</label>
+                    <input type="text" id="task_id" name="task_id" class="arn-textbox" 
+                        placeholder="Enter Task ID (e.g., testlab-03-13-14-57161-886436947624)" required>
+                </div>
+                <button type="submit" class="button">View Logs</button>
+            </form>
+            
+            <div class="recent-tasks">
+                <div class="log-actions">
+                    <h4>Recently Generated Task IDs:</h4>
+                    <a href="{{ url_for('logs.cleanup_logs', hours=24) }}" class="cleanup-btn" 
+                       onclick="return confirm('Are you sure you want to delete tasks older than 24 hours?');">
+                        Delete logs > 24hrs
+                    </a>
+                </div>
+                {% if recent_tasks %}
+                    <table class="task-history-table">
+                        <thead>
+                            <tr>
+                                <th>Task ID</th>
+                                <th>Generated</th>
+                                <th>Catalog</th>
+                                <th>ARN</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for task in recent_tasks %}
+                            <tr>
+                                <td class="task-id">{{ task.id }}</td>
+                                <td>{{ task.timestamp }}</td>
+                                <td>{{ task.catalog }}</td>
+                                <td>{{ task.arn }}</td>
+                                <td><a href="{{ url_for('logs.view_logs', task_id=task.id) }}" class="view-logs-btn">View Logs</a></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <p>No recent tasks found. Run a cleanup operation to generate task IDs.</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        {% if result %}
+        <div class="result {{ result_class }}">
+            <h3>{{ result_title }}</h3>
+            <pre>{{ result }}</pre>
+            
+            {% if task_id %}
+            <div class="task-actions">
+                <a href="{{ url_for('logs.view_logs', task_id=task_id) }}" class="view-logs-link">View Task Logs</a>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+        
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="result {{ category }}">
+            <p>{{ message }}</p>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+    </div>
+    
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>

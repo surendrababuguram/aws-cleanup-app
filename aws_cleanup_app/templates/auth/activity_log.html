@@ -1,0 +1,391 @@
+{% extends "base.html" %}
+
+{% block title %}Activity Log - AWS Account Cleanup Utility{% endblock %}
+
+{% block content %}
+<div class="activity-log-container">
+    <div class="header">
+        <h1 class="header-title">User Activity Log</h1>
+        <nav class="nav-menu">
+            <a href="{{ url_for('auth.list_users') }}" class="nav-link">← Back to Users</a>
+            <a href="{{ url_for('auth.aws_activities') }}" class="nav-link aws-btn">🚀 AWS Activities</a>
+        </nav>
+    </div>
+    
+    <div class="activity-content">
+        {% if activities %}
+        <div class="activity-stats">
+            <p>Showing {{ activities|length }} recent activities (User Management + AWS Operations)</p>
+        </div>
+        
+        <div class="activities-list">
+            {% for activity in activities %}
+            <div class="activity-item {{ activity.action.replace('_', '-') }} {{ activity.activity_type }}">
+                <div class="activity-header">
+                    <div class="activity-main-info">
+                        <span class="activity-type-badge">
+                            {% if activity.activity_type == 'aws_operations' %}
+                            🚀 AWS
+                            {% else %}
+                            👥 USER
+                            {% endif %}
+                        </span>
+                        <span class="activity-action">
+                            {% if activity.action == 'aws_cleanup_success' %}
+                            ✅ AWS Cleanup Success
+                            {% elif activity.action == 'aws_cleanup_failed' %}
+                            ❌ AWS Cleanup Failed
+                            {% elif activity.action == 'user_login_success' %}
+                            🔑 User Login
+                            {% elif activity.action == 'user_login_failed' %}
+                            🚫 Failed Login
+                            {% elif activity.action == 'user_logout' %}
+                            👋 User Logout
+                            {% else %}
+                            {{ activity.action.replace('_', ' ').title() }}
+                            {% endif %}
+                        </span>
+                    </div>
+                    <span class="activity-timestamp">{{ activity.timestamp[:19].replace('T', ' ') }}</span>
+                </div>
+                <div class="activity-details">
+                    <div class="activity-info">
+                        <strong>👤 User:</strong> {{ activity.admin_user }}
+                        {% if activity.target_user and activity.target_user != activity.admin_user %}
+                        <strong>🎯 Target:</strong> {{ activity.target_user }}
+                        {% endif %}
+                        {% if activity.user_ip and activity.user_ip != 'localhost' %}
+                        <strong>🌐 IP:</strong> {{ activity.user_ip }}
+                        {% endif %}
+                        {% if activity.location and activity.location != 'Local Machine' %}
+                        <strong>📍 Location:</strong> {{ activity.location }}
+                        {% endif %}
+                    </div>
+                    
+                    {% if activity.aws_details %}
+                    <div class="aws-details">
+                        <div class="aws-detail-items">
+                            {% if activity.aws_details.catalog %}
+                            <span class="aws-detail">📋 {{ activity.aws_details.catalog }}</span>
+                            {% endif %}
+                            {% if activity.aws_details.master_arn %}
+                            <span class="aws-detail">🔑 ARN: {{ activity.aws_details.master_arn }}</span>
+                            {% endif %}
+                            {% if activity.aws_details.credential_name %}
+                            <span class="aws-detail">🔐 Creds: {{ activity.aws_details.credential_name }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    {% if activity.details %}
+                    <div class="activity-description">
+                        {{ activity.details }}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon">📋</div>
+            <h3>No Activity Found</h3>
+            <p>No user or AWS activities have been logged yet.</p>
+            <a href="{{ url_for('auth.list_users') }}" class="btn btn-primary">Manage Users</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+.activity-log-container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 2rem;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid #eee;
+}
+
+.header h1 {
+    margin: 0;
+    color: #333;
+}
+
+.header-title {
+    color: white !important;
+}
+
+.nav-link {
+    text-decoration: none;
+    color: #667eea;
+    padding: 0.5rem 1rem;
+    border-radius: 5px;
+    transition: background-color 0.3s;
+}
+
+.nav-link:hover {
+    background-color: #f0f2ff;
+}
+
+.nav-link.aws-btn {
+    background: #ff6b35;
+    color: white;
+    font-weight: 500;
+}
+
+.nav-link.aws-btn:hover {
+    background: #e55a2b;
+}
+
+.activity-content {
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    overflow: hidden;
+}
+
+.activity-stats {
+    padding: 1rem 1.5rem;
+    background: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+    color: #6c757d;
+    font-size: 0.9rem;
+}
+
+.activity-stats p {
+    margin: 0;
+}
+
+.activities-list {
+    max-height: 600px;
+    overflow-y: auto;
+}
+
+.activity-item {
+    padding: 1.5rem;
+    border-bottom: 1px solid #eee;
+    transition: background-color 0.3s;
+}
+
+.activity-item:hover {
+    background: #f8f9fa;
+}
+
+.activity-item:last-child {
+    border-bottom: none;
+}
+
+.activity-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+}
+
+.activity-action {
+    font-weight: 600;
+    font-size: 1.1rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 15px;
+    color: white;
+}
+
+.activity-item.user-created .activity-action {
+    background: #28a745;
+}
+
+.activity-item.user-deleted .activity-action {
+    background: #dc3545;
+}
+
+.activity-item.password-reset .activity-action {
+    background: #ffc107;
+    color: #212529;
+}
+
+.activity-item.password-changed .activity-action {
+    background: #17a2b8;
+}
+
+.activity-timestamp {
+    color: #6c757d;
+    font-size: 0.9rem;
+    font-family: 'Courier New', monospace;
+}
+
+.activity-details {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.activity-info {
+    display: flex;
+    gap: 1rem;
+    color: #495057;
+}
+
+.activity-info strong {
+    color: #333;
+    margin-right: 0.25rem;
+}
+
+.activity-description {
+    color: #6c757d;
+    font-style: italic;
+    padding: 0.5rem;
+    background: #f8f9fa;
+    border-radius: 5px;
+    border-left: 3px solid #dee2e6;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 3rem;
+    color: #6c757d;
+}
+
+.empty-state h3 {
+    margin-bottom: 1rem;
+    color: #495057;
+}
+
+.empty-state p {
+    margin-bottom: 2rem;
+    font-size: 1.1rem;
+}
+
+.btn {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    border-radius: 5px;
+    font-size: 1rem;
+    cursor: pointer;
+    text-decoration: none;
+    text-align: center;
+    transition: background-color 0.3s;
+}
+
+.btn-primary {
+    background: #667eea;
+    color: white;
+}
+
+.btn-primary:hover {
+    background: #5a6fd8;
+}
+
+@media (max-width: 768px) {
+    .header {
+        flex-direction: column;
+        gap: 1rem;
+        align-items: stretch;
+    }
+    
+    .activity-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.5rem;
+    }
+    
+    .activity-info {
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+    
+    .activities-list {
+        max-height: 500px;
+    }
+}
+
+/* Enhanced Activity Styling */
+.activity-main-info {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.activity-type-badge {
+    background: #6c757d;
+    color: white;
+    padding: 0.25rem 0.5rem;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.activity-item.aws-operations .activity-type-badge {
+    background: #ff6b35;
+}
+
+.activity-item.user-management .activity-type-badge {
+    background: #667eea;
+}
+
+.aws-details {
+    background: #e3f2fd;
+    border-radius: 6px;
+    padding: 0.75rem;
+    margin: 0.75rem 0;
+}
+
+.aws-detail-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.aws-detail {
+    background: white;
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    color: #1976d2;
+    font-weight: 500;
+}
+
+.activity-item.user-management {
+    border-left-color: #667eea;
+}
+
+.activity-item.aws-operations {
+    border-left-color: #ff6b35;
+}
+
+.activity-item.aws-cleanup-success {
+    border-left-color: #28a745;
+}
+
+.activity-item.aws-cleanup-failed {
+    border-left-color: #dc3545;
+}
+
+.activity-item.user-login-success {
+    border-left-color: #28a745;
+}
+
+.activity-item.user-login-failed {
+    border-left-color: #dc3545;
+}
+
+.activity-item:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+.empty-icon {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+}
+</style>
+{% endblock %}

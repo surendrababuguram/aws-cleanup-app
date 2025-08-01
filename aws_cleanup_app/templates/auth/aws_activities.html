@@ -1,0 +1,459 @@
+{% extends "base.html" %}
+
+{% block title %}AWS Activities - AWS Account Cleanup Utility{% endblock %}
+
+{% block content %}
+<div class="aws-activities-container">
+    <div class="header">
+        <h1 class="header-title">AWS Cleanup Activities</h1>
+        <nav class="nav-menu">
+            <a href="{{ url_for('auth.activity_log') }}" class="nav-link">← Back to All Activities</a>
+            <a href="{{ url_for('auth.list_users') }}" class="nav-link">👥 Manage Users</a>
+        </nav>
+    </div>
+    
+    <!-- ARN Usage Statistics -->
+    {% if arn_stats %}
+    <div class="stats-container">
+        <div class="stats-header">
+            <h2>📊 ARN Usage Statistics</h2>
+        </div>
+        <div class="stats-grid">
+            {% for arn, stats in arn_stats.items() %}
+            <div class="stat-card">
+                <div class="stat-arn">🔑 ARN: {{ arn }}</div>
+                <div class="stat-details">
+                    <div class="stat-item">
+                        <span class="stat-label">Usage Count:</span>
+                        <span class="stat-value">{{ stats.count }}</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Users:</span>
+                        <span class="stat-value">{{ stats.users|join(', ') }}</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Catalogs:</span>
+                        <span class="stat-value">{{ stats.catalogs|join(', ') }}</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Last Used:</span>
+                        <span class="stat-value">{{ stats.last_used[:19].replace('T', ' ') if stats.last_used else 'Never' }}</span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- Activity List -->
+    <div class="activities-container">
+        <div class="activities-header">
+            <h2>🚀 Recent AWS Cleanup Activities ({{ activities|length }} entries)</h2>
+        </div>
+        
+        {% if activities %}
+        <div class="activities-list">
+            {% for activity in activities %}
+            <div class="activity-item {{ activity.action.replace('_', '-') }}">
+                <div class="activity-main">
+                    <div class="activity-header">
+                        <div class="activity-info">
+                            <span class="activity-action">
+                                {% if activity.action == 'aws_cleanup_success' %}
+                                ✅ AWS Cleanup Success
+                                {% elif activity.action == 'aws_cleanup_failed' %}
+                                ❌ AWS Cleanup Failed
+                                {% else %}
+                                {{ activity.action.replace('_', ' ').title() }}
+                                {% endif %}
+                            </span>
+                            <span class="activity-timestamp">{{ activity.timestamp[:19].replace('T', ' ') }}</span>
+                        </div>
+                        <div class="activity-user">
+                            <strong>👤 User:</strong> {{ activity.admin_user }}
+                        </div>
+                    </div>
+                    
+                    {% if activity.aws_details %}
+                    <div class="aws-details">
+                        <div class="aws-detail-grid">
+                            {% if activity.aws_details.catalog %}
+                            <div class="detail-item">
+                                <span class="detail-label">📋 Catalog:</span>
+                                <span class="detail-value">{{ activity.aws_details.catalog }}</span>
+                            </div>
+                            {% endif %}
+                            
+                            {% if activity.aws_details.master_arn %}
+                            <div class="detail-item">
+                                <span class="detail-label">🔑 Master ARN:</span>
+                                <span class="detail-value">{{ activity.aws_details.master_arn }}</span>
+                            </div>
+                            {% endif %}
+                            
+                            {% if activity.aws_details.cleanup_arn and activity.aws_details.cleanup_arn != activity.aws_details.master_arn %}
+                            <div class="detail-item">
+                                <span class="detail-label">🎯 Cleanup ARN:</span>
+                                <span class="detail-value">{{ activity.aws_details.cleanup_arn }}</span>
+                            </div>
+                            {% endif %}
+                            
+                            {% if activity.aws_details.credential_name %}
+                            <div class="detail-item">
+                                <span class="detail-label">🔐 Credentials:</span>
+                                <span class="detail-value">{{ activity.aws_details.credential_name }}</span>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    <div class="activity-location">
+                        <div class="location-info">
+                            <span class="location-item">🌐 IP: {{ activity.user_ip }}</span>
+                            <span class="location-item">📍 {{ activity.location }}</span>
+                        </div>
+                    </div>
+                    
+                    {% if activity.details %}
+                    <div class="activity-description">
+                        {{ activity.details }}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon">🚀</div>
+            <h3>No AWS Activities Found</h3>
+            <p>No AWS cleanup activities have been logged yet.</p>
+            <a href="{{ url_for('main.index') }}" class="btn btn-primary">Start AWS Cleanup</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+.aws-activities-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid #eee;
+}
+
+.header h1 {
+    margin: 0;
+    color: #333;
+}
+
+.header-title {
+    color: white !important;
+}
+
+.nav-menu {
+    display: flex;
+    gap: 1rem;
+}
+
+.nav-link {
+    text-decoration: none;
+    color: #667eea;
+    padding: 0.5rem 1rem;
+    border-radius: 5px;
+    transition: background-color 0.3s;
+}
+
+.nav-link:hover {
+    background-color: #f0f2ff;
+}
+
+/* Statistics Section */
+.stats-container {
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    margin-bottom: 2rem;
+    overflow: hidden;
+}
+
+.stats-header {
+    padding: 1.5rem;
+    background: linear-gradient(135deg, #28a745, #20c997);
+    color: white;
+}
+
+.stats-header h2 {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+.stats-grid {
+    padding: 1.5rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: 1rem;
+}
+
+.stat-card {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 1rem;
+    border-left: 4px solid #28a745;
+}
+
+.stat-arn {
+    font-weight: 600;
+    font-size: 1.1rem;
+    color: #333;
+    margin-bottom: 0.75rem;
+}
+
+.stat-item {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+}
+
+.stat-label {
+    color: #6c757d;
+    font-weight: 500;
+}
+
+.stat-value {
+    color: #333;
+    font-weight: 600;
+}
+
+/* Activities Section */
+.activities-container {
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    overflow: hidden;
+}
+
+.activities-header {
+    padding: 1.5rem;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+}
+
+.activities-header h2 {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+.activities-list {
+    padding: 1rem;
+}
+
+.activity-item {
+    background: #f8f9fa;
+    border-radius: 8px;
+    margin-bottom: 1rem;
+    overflow: hidden;
+    border-left: 4px solid #dee2e6;
+    transition: transform 0.2s;
+}
+
+.activity-item:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+.activity-item.aws-cleanup-success {
+    border-left-color: #28a745;
+}
+
+.activity-item.aws-cleanup-failed {
+    border-left-color: #dc3545;
+}
+
+.activity-main {
+    padding: 1.25rem;
+}
+
+.activity-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1rem;
+}
+
+.activity-action {
+    font-weight: 600;
+    font-size: 1.1rem;
+    color: #333;
+}
+
+.activity-timestamp {
+    color: #6c757d;
+    font-size: 0.9rem;
+    background: #e9ecef;
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+}
+
+.activity-user {
+    color: #495057;
+    font-size: 0.95rem;
+    margin-top: 0.5rem;
+}
+
+.aws-details {
+    background: #e3f2fd;
+    border-radius: 6px;
+    padding: 1rem;
+    margin: 1rem 0;
+}
+
+.aws-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 0.75rem;
+}
+
+.detail-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.detail-label {
+    font-weight: 600;
+    color: #1976d2;
+    min-width: 120px;
+}
+
+.detail-value {
+    color: #333;
+    background: white;
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    font-family: 'Courier New', monospace;
+    font-size: 0.9rem;
+}
+
+.activity-location {
+    margin: 1rem 0;
+    padding: 0.75rem;
+    background: #fff3cd;
+    border-radius: 6px;
+}
+
+.location-info {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.location-item {
+    font-size: 0.9rem;
+    color: #856404;
+}
+
+.activity-description {
+    margin-top: 1rem;
+    padding: 0.75rem;
+    background: #e9ecef;
+    border-radius: 6px;
+    color: #495057;
+    font-style: italic;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 4rem 3rem;
+    color: #6c757d;
+}
+
+.empty-icon {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+}
+
+.empty-state h3 {
+    margin-bottom: 1rem;
+    color: #495057;
+    font-size: 1.5rem;
+}
+
+.empty-state p {
+    margin-bottom: 2rem;
+    font-size: 1.1rem;
+    color: #6c757d;
+}
+
+.btn {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none;
+    text-align: center;
+    transition: all 0.3s;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+    box-shadow: 0 2px 4px rgba(102, 126, 234, 0.3);
+}
+
+.btn-primary:hover {
+    background: linear-gradient(135deg, #5a6fd8, #6a4190);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(102, 126, 234, 0.4);
+}
+
+@media (max-width: 768px) {
+    .header {
+        flex-direction: column;
+        gap: 1rem;
+        align-items: stretch;
+    }
+    
+    .nav-menu {
+        justify-content: center;
+    }
+    
+    .stats-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .aws-detail-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .activity-header {
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+    
+    .location-info {
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+}
+</style>
+{% endblock %}

@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+
+{% block title %}Profile - AWS Account Cleanup Utility{% endblock %}
+
+{% block content %}
+<div class="profile-container">
+    <div class="header">
+        <h1 class="header-title">User Profile</h1>
+        <nav class="nav-menu">
+            <a href="{{ url_for('main.index') }}" class="nav-link">← Back to Dashboard</a>
+            <a href="{{ url_for('auth.logout') }}" class="nav-link logout">Logout</a>
+        </nav>
+    </div>
+    
+    <div class="profile-content">
+        <div class="profile-info">
+            <h2>Account Information</h2>
+            <div class="info-grid">
+                <div class="info-item">
+                    <label>Username:</label>
+                    <span>{{ user.username }}</span>
+                </div>
+                <div class="info-item">
+                    <label>User ID:</label>
+                    <span>{{ user.id }}</span>
+                </div>
+                <div class="info-item">
+                    <label>Role:</label>
+                    <span class="role-badge {{ 'admin' if user.is_admin else 'user' }}">
+                        {{ 'Administrator' if user.is_admin else 'User' }}
+                    </span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="profile-actions">
+            <h2>Account Actions</h2>
+            <div class="actions-grid">
+                <a href="{{ url_for('auth.change_password') }}" class="action-btn">
+                    <span class="icon">🔑</span>
+                    Change Password
+                </a>
+                
+                {% if user.is_admin %}
+                <a href="{{ url_for('auth.list_users') }}" class="action-btn">
+                    <span class="icon">👥</span>
+                    Manage Users
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.profile-container {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 2rem;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid #eee;
+}
+
+.header h1 {
+    margin: 0;
+    color: #333;
+}
+
+.header-title {
+    color: white !important;
+}
+
+.nav-menu {
+    display: flex;
+    gap: 1rem;
+}
+
+.nav-link {
+    text-decoration: none;
+    color: #667eea;
+    padding: 0.5rem 1rem;
+    border-radius: 5px;
+    transition: background-color 0.3s;
+}
+
+.nav-link:hover {
+    background-color: #f0f2ff;
+}
+
+.nav-link.logout {
+    color: #dc3545;
+}
+
+.nav-link.logout:hover {
+    background-color: #ffeaea;
+}
+
+.profile-content {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+}
+
+.profile-info, .profile-actions {
+    background: white;
+    padding: 1.5rem;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+}
+
+.profile-info h2, .profile-actions h2 {
+    margin: 0 0 1rem 0;
+    color: #333;
+    font-size: 1.25rem;
+}
+
+.info-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.info-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem;
+    background: #f8f9fa;
+    border-radius: 5px;
+}
+
+.info-item label {
+    font-weight: 600;
+    color: #555;
+}
+
+.role-badge {
+    padding: 0.25rem 0.75rem;
+    border-radius: 15px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.role-badge.admin {
+    background: #28a745;
+    color: white;
+}
+
+.role-badge.user {
+    background: #6c757d;
+    color: white;
+}
+
+.actions-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.action-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem;
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    text-decoration: none;
+    color: #495057;
+    transition: all 0.3s;
+}
+
+.action-btn:hover {
+    background: #e9ecef;
+    border-color: #667eea;
+    color: #667eea;
+}
+
+.action-btn .icon {
+    font-size: 1.25rem;
+}
+
+@media (max-width: 768px) {
+    .profile-content {
+        grid-template-columns: 1fr;
+    }
+    
+    .header {
+        flex-direction: column;
+        gap: 1rem;
+        align-items: stretch;
+    }
+    
+    .nav-menu {
+        justify-content: center;
+    }
+}
+</style>
+{% endblock %}

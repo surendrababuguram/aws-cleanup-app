@@ -1,0 +1,435 @@
+{% extends "base.html" %}
+
+{% block title %}User Management - AWS Account Cleanup Utility{% endblock %}
+
+{% block content %}
+<div class="users-container">
+    <div class="header">
+        <h1 class="header-title">User Management</h1>
+        <nav class="nav-menu">
+            <a href="{{ url_for('auth.profile') }}" class="nav-link">← Back to Profile</a>
+            <a href="{{ url_for('auth.activity_log') }}" class="nav-link activity-log-btn">📊 Activity Log</a>
+            <a href="{{ url_for('auth.aws_activities') }}" class="nav-link aws-activities-btn">🚀 AWS Activities</a>
+            <a href="{{ url_for('auth.add_user') }}" class="nav-link btn-primary">+ Add New User</a>
+        </nav>
+    </div>
+    
+    <div class="users-table-container">
+        <div class="table-header">
+            <h2>👥 All Users ({{ users|length }} total)</h2>
+            <div class="table-actions">
+                <span class="users-count">Managing {{ users|length }} user{{ 's' if users|length != 1 else '' }}</span>
+            </div>
+        </div>
+        
+        <table class="users-table">
+            <thead>
+                <tr>
+                    <th>👤 Username</th>
+                    <th>🆔 User ID</th>
+                    <th>🔒 Role</th>
+                    <th>⚡ Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in users %}
+                <tr>
+                    <td class="username-cell">
+                        <div class="user-info">
+                            <span class="username">{{ user.username }}</span>
+                            {% if user.username == current_user.username %}
+                            <span class="current-user-badge">You</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td class="userid-cell">
+                        <code class="user-id">{{ user.id }}</code>
+                    </td>
+                    <td class="role-cell">
+                        <span class="role-badge {{ 'admin' if user.is_admin else 'user' }}">
+                            {% if user.is_admin %}
+                            🛡️ Administrator
+                            {% else %}
+                            👤 User
+                            {% endif %}
+                        </span>
+                    </td>
+                    <td class="actions-cell">
+                        {% if user.username != current_user.username %}
+                        <div class="action-buttons">
+                            <a href="{{ url_for('auth.reset_user_password', username=user.username) }}" 
+                               class="action-btn reset-btn"
+                               title="Reset {{ user.username }}'s password">
+                                🔑 Reset Password
+                            </a>
+                            <a href="{{ url_for('auth.delete_user', username=user.username) }}" 
+                               class="action-btn delete-btn"
+                               title="Delete user {{ user.username }}"
+                               onclick="return confirm('⚠️ Are you sure you want to delete user {{ user.username }}?\n\nThis action cannot be undone!')">
+                                🗑️ Delete
+                            </a>
+                        </div>
+                        {% else %}
+                        <span class="current-user-actions">
+                            <span class="current-user-text">Current User</span>
+                            <a href="{{ url_for('auth.change_password') }}" class="action-btn change-pwd-btn">
+                                🔐 Change Password
+                            </a>
+                        </span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        
+        {% if not users %}
+        <div class="empty-state">
+            <div class="empty-icon">👥</div>
+            <h3>No Users Found</h3>
+            <p>No user accounts have been created yet.</p>
+            <a href="{{ url_for('auth.add_user') }}" class="btn btn-primary">
+                + Create First User
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+.users-container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 2rem;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid #eee;
+}
+
+.header h1 {
+    margin: 0;
+    color: #333;
+}
+
+.header-title {
+    color: white !important;
+}
+
+.nav-menu {
+    display: flex;
+    gap: 1rem;
+}
+
+.nav-link {
+    text-decoration: none;
+    color: #667eea;
+    padding: 0.5rem 1rem;
+    border-radius: 5px;
+    transition: background-color 0.3s;
+}
+
+.nav-link:hover {
+    background-color: #f0f2ff;
+}
+
+.nav-link.btn-primary {
+    background: #667eea;
+    color: white;
+    font-weight: 600;
+}
+
+.nav-link.btn-primary:hover {
+    background: #5a6fd8;
+}
+
+.nav-link.activity-log-btn {
+    background: #28a745;
+    color: white;
+    font-weight: 500;
+}
+
+.nav-link.activity-log-btn:hover {
+    background: #218838;
+}
+
+.nav-link.aws-activities-btn {
+    background: #ff6b35;
+    color: white;
+    font-weight: 500;
+}
+
+.nav-link.aws-activities-btn:hover {
+    background: #e55a2b;
+}
+
+.users-table-container {
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    overflow: hidden;
+}
+
+.table-header {
+    padding: 1.5rem;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.table-header h2 {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+.users-count {
+    background: rgba(255,255,255,0.2);
+    padding: 0.5rem 1rem;
+    border-radius: 20px;
+    font-size: 0.9rem;
+}
+
+.users-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.users-table th {
+    background: #f8f9fa;
+    padding: 1.2rem 1rem;
+    text-align: left;
+    font-weight: 600;
+    color: #495057;
+    border-bottom: 2px solid #dee2e6;
+    font-size: 0.95rem;
+}
+
+.users-table td {
+    padding: 1.2rem 1rem;
+    border-bottom: 1px solid #dee2e6;
+    vertical-align: middle;
+}
+
+.users-table tr:hover {
+    background: #f8f9fa;
+    transition: background-color 0.3s;
+}
+
+.username-cell .user-info {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.username {
+    font-weight: 600;
+    font-size: 1.1rem;
+    color: #333;
+}
+
+.current-user-badge {
+    background: #007bff;
+    color: white;
+    padding: 0.25rem 0.5rem;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.userid-cell .user-id {
+    background: #f8f9fa;
+    padding: 0.4rem 0.6rem;
+    border-radius: 5px;
+    font-family: 'Courier New', monospace;
+    font-size: 0.85rem;
+    color: #6c757d;
+    border: 1px solid #e9ecef;
+}
+
+.role-cell {
+    text-align: center;
+}
+
+.role-badge {
+    padding: 0.4rem 1rem;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.role-badge.admin {
+    background: linear-gradient(135deg, #28a745, #20c997);
+    color: white;
+    box-shadow: 0 2px 4px rgba(40, 167, 69, 0.3);
+}
+
+.role-badge.user {
+    background: linear-gradient(135deg, #6c757d, #495057);
+    color: white;
+    box-shadow: 0 2px 4px rgba(108, 117, 125, 0.3);
+}
+
+.action-buttons {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.action-btn {
+    padding: 0.6rem 1rem;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 0.85rem;
+    font-weight: 500;
+    transition: all 0.3s;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border: none;
+    cursor: pointer;
+}
+
+.reset-btn {
+    background: linear-gradient(135deg, #ffc107, #fd7e14);
+    color: #212529;
+    box-shadow: 0 2px 4px rgba(255, 193, 7, 0.3);
+}
+
+.reset-btn:hover {
+    background: linear-gradient(135deg, #e0a800, #e8630a);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(255, 193, 7, 0.4);
+}
+
+.delete-btn {
+    background: linear-gradient(135deg, #dc3545, #c82333);
+    color: white;
+    box-shadow: 0 2px 4px rgba(220, 53, 69, 0.3);
+}
+
+.delete-btn:hover {
+    background: linear-gradient(135deg, #c82333, #a71e2a);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(220, 53, 69, 0.4);
+}
+
+.change-pwd-btn {
+    background: linear-gradient(135deg, #17a2b8, #138496);
+    color: white;
+    box-shadow: 0 2px 4px rgba(23, 162, 184, 0.3);
+}
+
+.change-pwd-btn:hover {
+    background: linear-gradient(135deg, #138496, #0f6674);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(23, 162, 184, 0.4);
+}
+
+.current-user-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.current-user-text {
+    color: #6c757d;
+    font-style: italic;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 4rem 3rem;
+    color: #6c757d;
+}
+
+.empty-icon {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+}
+
+.empty-state h3 {
+    margin-bottom: 1rem;
+    color: #495057;
+    font-size: 1.5rem;
+}
+
+.empty-state p {
+    margin-bottom: 2rem;
+    font-size: 1.1rem;
+    color: #6c757d;
+}
+
+.btn {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none;
+    text-align: center;
+    transition: all 0.3s;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+    box-shadow: 0 2px 4px rgba(102, 126, 234, 0.3);
+}
+
+.btn-primary:hover {
+    background: linear-gradient(135deg, #5a6fd8, #6a4190);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(102, 126, 234, 0.4);
+}
+
+code {
+    background: #f8f9fa;
+    padding: 0.25rem 0.5rem;
+    border-radius: 3px;
+    font-family: 'Courier New', monospace;
+    font-size: 0.85rem;
+}
+
+@media (max-width: 768px) {
+    .header {
+        flex-direction: column;
+        gap: 1rem;
+        align-items: stretch;
+    }
+    
+    .nav-menu {
+        justify-content: center;
+    }
+    
+    .users-table-container {
+        overflow-x: auto;
+    }
+    
+    .users-table {
+        min-width: 600px;
+    }
+}
+</style>
+{% endblock %}
